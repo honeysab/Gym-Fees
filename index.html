@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Gym Fees</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#f4f4f5;--c:#fff;--tx:#18181b;--mu:#71717a;--bd:#e4e4e7;--ac:#e11d48;--ok:#16a34a;--wn:#d97706}
+@media(prefers-color-scheme:dark){:root{--bg:#0f0f11;--c:#1b1b1f;--tx:#f4f4f5;--mu:#a1a1aa;--bd:#2f2f35}}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:90px}
+header{background:var(--ac);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;display:flex;justify-content:space-between;align-items:center}
+header b{font-size:18px}header small{display:block;opacity:.9;font-size:12px}header button{background:#fff3;color:#fff;border:0;border-radius:8px;padding:8px 12px}
+.w{max-width:600px;margin:0 auto;padding:12px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.sum div{background:var(--c);border:1px solid var(--bd);border-radius:10px;padding:10px;text-align:center}.sum b{display:block;font-size:19px}.sum span{font-size:12px;color:var(--mu)}
+input,textarea{width:100%;padding:11px;border:1px solid var(--bd);border-radius:8px;background:var(--c);color:var(--tx);font-size:16px;margin-bottom:8px;font-family:inherit}
+label{font-size:13px;color:var(--mu)}
+.m{background:var(--c);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px;border-left:5px solid var(--ok)}.m.late{border-left-color:var(--ac)}.m.soon{border-left-color:var(--wn)}
+.r{display:flex;justify-content:space-between;align-items:center;gap:8px}.n{font-weight:600;font-size:17px}.s{font-size:13px;color:var(--mu);margin-top:2px}
+.tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:10px;color:#fff;background:var(--ok);white-space:nowrap}.late .tag{background:var(--ac)}.soon .tag{background:var(--wn)}
+.b{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+button,.b a{font-size:14px}
+.b button,.b a,.btn{flex:1;min-width:70px;text-align:center;padding:10px 6px;border-radius:8px;border:1px solid var(--bd);background:var(--c);color:var(--tx);text-decoration:none}
+.p{background:var(--ok)!important;color:#fff!important;border-color:var(--ok)!important}.d{background:var(--ac)!important;color:#fff!important;border-color:var(--ac)!important}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ac);color:#fff;border:0;border-radius:28px;padding:14px 22px;font-size:16px}
+dialog{border:0;border-radius:14px;width:92%;max-width:420px;background:var(--c);color:var(--tx);padding:16px}dialog::backdrop{background:#0008}
+.em{text-align:center;color:var(--mu);padding:30px 10px;white-space:pre-wrap}
+</style></head><body>
+<header><div><b id="t">Gym Fees</b><small id="sb"></small></div><button id="lo" onclick="out()" style="display:none">Logout</button></header>
+<div class="w" id="v">Loading...</div>
+<dialog id="dg"><h3 style="margin-top:0" id="dt"></h3>
+<label>Naam</label><input id="fn"><label>Mobile</label><input id="fp" type="tel" inputmode="numeric">
+<label>Mahine ki fees (PKR)</label><input id="ff" type="number" inputmode="numeric"><label>Agli fees ki date</label><input id="fd" type="date">
+<div class="b"><button onclick="dg.close()">Cancel</button><button class="p" onclick="msave()">Save</button></div>
+<div class="b" id="dr"><button class="d" onclick="mdel()">Delete</button></div></dialog>
+<script>
+var sb=supabase.createClient('https://xlaixqfkzltdhdzxslgu.supabase.co','sb_publishable_Tz2c7VW6mVu8HElgIWcoag_VZwStUdL');
+var gym,M=[],eid=null,bank='';
+function $(i){return document.getElementById(i)}
+function iso(d){return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function days(s){var a=new Date(s+'T00:00:00'),t=new Date();t.setHours(0,0,0,0);return Math.round((a-t)/864e5)}
+function addM(s){var d=new Date(s+'T00:00:00'),x=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);d.setDate(Math.min(x,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return iso(d)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmt(s){return new Date(s+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}
+function tel(p){p=String(p).replace(/\D/g,'');if(p.slice(0,2)=='92')return p;if(p[0]=='0')return '92'+p.slice(1);return p.length==10?'92'+p:p}
+function st(m){var d=days(m.due);return d<0?'late':d<=3?'soon':'ok'}
+function V(h){$('v').innerHTML=h}
+async function boot(){
+ var s=(await sb.auth.getSession()).data.session;$('lo').style.display=s?'':'none';
+ if(!s)return authV();
+ var a=await sb.from('admins').select('user_id').maybeSingle();
+ if(a.data)return adminV();
+ var g=await sb.from('gyms').select('*').maybeSingle();
+ if(!g.data)return newGymV();
+ gym=g.data;var b=await sb.from('settings').select('value').eq('key','bank').maybeSingle();bank=b.data?b.data.value:'';
+ $('t').textContent=gym.name;$('sb').textContent='Subscription: '+fmt(gym.paid_until)+' tak';
+ if(gym.blocked||days(gym.paid_until)<-3)return lockV();
+ var r=await sb.from('members').select('*');M=r.data||[];gymV()}
+function authV(){$('t').textContent='Gym Fees';$('sb').textContent='';V('<h3>Login / Naya account</h3><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password (kam az kam 6)"><div class="b"><button class="p" onclick="auth(1)">Login</button><button onclick="auth(0)">Naya account</button></div>')}
+async function auth(login){var e=$('em').value.trim(),p=$('pw').value;var r=login?await sb.auth.signInWithPassword({email:e,password:p}):await sb.auth.signUp({email:e,password:p});if(r.error)return alert(r.error.message);if(!login&&!r.data.session)return alert('Email par confirm link bheja gaya hai. Confirm karke login karo.');boot()}
+async function out(){await sb.auth.signOut();boot()}
+function newGymV(){V('<h3>Apne gym ki details</h3><input id="gn" placeholder="Gym ka naam"><input id="gp" type="tel" placeholder="Gym ka number"><button class="btn p" onclick="mk()" style="width:100%">Shuru karo (7 din free)</button>')}
+async function mk(){var n=$('gn').value.trim();if(!n)return alert('Naam likho');var r=await sb.from('gyms').insert({name:n,phone:$('gp').value.trim()});if(r.error)return alert(r.error.message);boot()}
+function lockV(){V('<div class="em"><h2>Subscription khatam</h2>Dobara chalane ke liye payment bhejein:\n\n<b>'+esc(bank||'Admin se rabta karein')+'</b></div><button class="btn p" style="width:100%" onclick="boot()">Payment kar di, dobara check karo</button>')}
+function gymV(){var l=0,s=0,t=0;M.forEach(function(m){var x=st(m);if(x=='late'){l++;t+=+m.fee}if(x=='soon')s++});
+ V('<div class="sum"><div><b>'+l+'</b><span>Late</span></div><div><b>'+s+'</b><span>Jaldi due</span></div><div><b>PKR '+t+'</b><span>Baaki fees</span></div></div><input id="q" placeholder="Naam ya number dhundo" oninput="lst()"><div id="l"></div><button class="fab" onclick="mf()">+ Naya member</button>');lst()}
+function lst(){var q=$('q').value.toLowerCase();M.sort(function(a,b){return a.due<b.due?-1:1});
+ var L=M.filter(function(m){return m.name.toLowerCase().indexOf(q)>-1||String(m.phone).indexOf(q)>-1});
+ $('l').innerHTML=L.length?L.map(function(m){var s=st(m),d=days(m.due),x=s=='late'?Math.abs(d)+' din late':d==0?'Aaj due':d+' din baaki';
+ var msg='Namaste '+m.name+' ji, '+gym.name+' se. Aapki PKR '+m.fee+' ki fees '+fmt(m.due)+' ko '+(d<0?'due thi':'due hai')+'. Kripya jama kar dein. Dhanyavad!';
+ return '<div class="m '+s+'"><div class="r"><div><div class="n">'+esc(m.name)+'</div><div class="s">PKR '+esc(m.fee)+' | Due: '+fmt(m.due)+'</div></div><span class="tag">'+x+'</span></div><div class="b"><button class="p" onclick="paid('+m.id+')">Paid</button><a class="p" target="_blank" href="https://wa.me/'+tel(m.phone)+'?text='+encodeURIComponent(msg)+'">WhatsApp</a><a href="tel:'+esc(m.phone)+'">Call</a><button onclick="mf('+m.id+')">Edit</button></div></div>'}).join(''):'<div class="em">'+(M.length?'Koi member nahi mila':'Abhi koi member nahi.')+'</div>'}
+function mf(id){eid=id||null;var m=M.filter(function(x){return x.id==id})[0];$('dt').textContent=m?'Member edit':'Naya member';$('dr').style.display=m?'flex':'none';$('fn').value=m?m.name:'';$('fp').value=m?m.phone:'';$('ff').value=m?m.fee:'';$('fd').value=m?m.due:iso(new Date());dg.showModal()}
+async function msave(){var o={name:$('fn').value.trim(),phone:$('fp').value.trim(),fee:+$('ff').value,due:$('fd').value};if(!o.name||!o.phone||!o.fee||!o.due)return alert('Saari details bharo');
+ var r=eid?await sb.from('members').update(o).eq('id',eid):await sb.from('members').insert(Object.assign({gym_id:gym.id},o));if(r.error)return alert(r.error.message);dg.close();boot()}
+async function mdel(){if(!confirm('Delete karein?'))return;await sb.from('members').delete().eq('id',eid);dg.close();boot()}
+async function paid(id){var m=M.filter(function(x){return x.id==id})[0];if(!confirm(m.name+' ki PKR '+m.fee+' fees mil gayi?'))return;
+ var h=(m.hist||[]).concat([{d:iso(new Date()),a:m.fee}]);var r=await sb.from('members').update({due:addM(m.due),hist:h}).eq('id',id);if(r.error)return alert(r.error.message);boot()}
+async function adminV(){$('t').textContent='Admin Dashboard';$('sb').textContent='';
+ var r=await sb.from('gyms').select('*').order('paid_until');var G=r.data||[];
+ V('<div class="b" style="margin-bottom:10px"><button onclick="rp(\'admin_set_setting\',{k:\'bank\',v:prompt(\'Bank details likho (lock screen par dikhenge):\')})">Bank details set karo</button></div>'+(G.length?G.map(function(g){var d=days(g.paid_until),s=g.blocked?'late':d<0?'soon':'ok',x=g.blocked?'BLOCKED':d<-3?'Auto-lock':d<0?'Grace':d+' din baaki';
+ return '<div class="m '+s+'"><div class="r"><div><div class="n">'+esc(g.name)+'</div><div class="s">'+esc(g.phone)+' | PKR '+g.fee+'/mahina | Tak: '+fmt(g.paid_until)+'</div></div><span class="tag">'+x+'</span></div><div class="b"><button class="p" onclick="ap(\''+g.id+'\','+g.fee+')">Payment mili</button><button onclick="af(\''+g.id+'\','+g.fee+')">Fees badlo</button><button class="'+(g.blocked?'':'d')+'" onclick="rp(\'admin_set_blocked\',{g:\''+g.id+'\',b:'+!g.blocked+'})">'+(g.blocked?'Unblock':'Block')+'</button></div></div>'}).join(''):'<div class="em">Abhi koi gym nahi.</div>'))}
+async function rp(n,a){if(n=='admin_set_setting'&&a.v===null)return;var r=await sb.rpc(n,a);if(r.error)alert(r.error.message);boot()}
+function ap(id,f){var a=prompt('Payment ki raqam (PKR):',f);if(a)rp('admin_mark_paid',{g:id,amt:+a})}
+function af(id,f){var a=prompt('Nayi mahine ki fees (PKR):',f);if(a)rp('admin_set_fee',{g:id,f:+a})}
+boot();
+</script></body></html>
